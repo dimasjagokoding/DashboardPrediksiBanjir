@@ -1,26 +1,74 @@
 @import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg-ivory: #F7F2E9;
+  --bg-parchment: #EFE8DA;
+  --fg-ink: #1E1714;
+  --accent-crimson: #8E1B2C;
+  --accent-camel: #C19A6B;
+  --status-safe: #2E6F40;
+  --status-minor: #B8860B;
+  --status-moderate: #C85A17;
+  --status-severe: #8E1B2C;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-ivory: var(--bg-ivory);
+  --color-parchment: var(--bg-parchment);
+  --color-ink: var(--fg-ink);
+  --color-crimson: var(--accent-crimson);
+  --color-camel: var(--accent-camel);
+  --font-serif: var(--font-newsreader), Georgia, serif;
+  --font-sans: var(--font-jakarta), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+html,
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--bg-ivory);
+  color: var(--fg-ink);
+  overflow-x: hidden;
+}
+
+/* Editorial Leaflet overrides */
+.leaflet-container {
+  background: #EAE2D3;
+  font-family: var(--font-jakarta), system-ui, sans-serif;
+  z-index: 10;
+}
+
+.leaflet-tile-pane {
+  filter: sepia(0.18) saturate(0.72) contrast(0.96) brightness(1.02);
+}
+
+.leaflet-popup-content-wrapper {
+  background: #F7F2E9;
+  color: #1E1714;
+  border: 1px solid rgba(193, 154, 107, 0.75);
+  border-radius: 2px;
+  box-shadow: 0 10px 28px rgba(30, 23, 20, 0.14);
+}
+
+.leaflet-popup-tip {
+  background: #F7F2E9;
+  border: 1px solid rgba(193, 154, 107, 0.5);
+}
+
+.leaflet-popup-close-button {
+  color: #1E1714 !important;
+}
+
+.leaflet-control-zoom a {
+  background-color: #F7F2E9 !important;
+  color: #1E1714 !important;
+  border-color: rgba(30, 23, 20, 0.2) !important;
+}
+
+.leaflet-control-zoom a:hover {
+  background-color: #EFE8DA !important;
+}
+
+input[type="range"] {
+  accent-color: #8E1B2C;
 }

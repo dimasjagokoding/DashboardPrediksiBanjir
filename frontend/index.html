@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Buletin Hidrologi — Prediksi Banjir Surabaya &amp; Sidoarjo</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%238E1B2C'/%3E%3Cpath d='M16 7c-3 5-7 9-7 13a7 7 0 0 0 14 0c0-4-4-8-7-13z' fill='%23F7F2E9'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            ivory: '#F7F2E9',
+            ink: '#1E1714',
+            crimson: '#8E1B2C',
+            camel: '#C19A6B',
+            parchment: '#EFE8DA',
+          },
+          fontFamily: {
+            serif: ['Newsreader', 'Georgia', 'serif'],
+            sans: ['Plus Jakarta Sans', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body { background-color: #F7F2E9; color: #1E1714; }
+    .leaflet-container { background: #EDE6D8; font-family: 'Plus Jakarta Sans', sans-serif; }
+    .leaflet-tile-pane { filter: sepia(0.18) saturate(0.72) contrast(0.96) brightness(1.02); }
+    .leaflet-popup-content-wrapper {
+      background: #F7F2E9;
+      color: #1E1714;
+      border: 1px solid rgba(193, 154, 107, 0.65);
+      border-radius: 2px;
+      box-shadow: 0 8px 24px rgba(30, 23, 20, 0.12);
+    }
+    .leaflet-popup-tip { background: #F7F2E9; }
+    input[type="range"] { accent-color: #8E1B2C; }
+  </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col">
+  <header class="border-b border-ink/15 bg-ivory">
+    <div class="max-w-7xl mx-auto px-5 sm:px-8 py-6">
+      <div class="flex flex-wrap items-center justify-between gap-3 text-xs uppercase tracking-[0.2em] text-ink/60 font-mono pb-4 border-b border-camel/40">
+        <span>PEMANTAUAN HIDROLOGI METROPOLITAN</span>
+        <span id="timestamp-label">Memuat telemetri Open-Meteo...</span>
+      </div>
+      <div class="mt-5 flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-[0.18em] text-crimson mb-2">Surabaya &amp; Sidoarjo — Real-Time Forecast</p>
+          <h1 class="font-serif text-3xl sm:text-5xl font-medium tracking-tight text-ink leading-[1.08]">
+            Dashboard Prediksi Banjir
+          </h1>
+        </div>
+        <button id="refresh-btn" class="self-start md:self-auto px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.16em] bg-crimson text-ivory hover:bg-ink transition-colors">
+          Perbarui Data
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl w-full mx-auto px-5 sm:px-8 py-8 flex-1 space-y-8">
+    <!-- Ringkasan Statistik -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border border-ink/15 divide-y sm:divide-y-0 sm:divide-x divide-ink/15 bg-ivory">
+      <div class="p-5">
+        <p class="text-[11px] uppercase tracking-[0.18em] text-ink/60 font-mono">Titik Pantau</p>
+        <p id="stat-total" class="font-serif text-4xl mt-2 text-ink">—</p>
+        <p class="text-xs text-ink/60 mt-1">Koridor Surabaya–Sidoarjo</p>
+      </div>
+      <div class="p-5">
+        <p class="text-[11px] uppercase tracking-[0.18em] text-ink/60 font-mono">Berpotensi Banjir</p>
+        <p id="stat-risk" class="font-serif text-4xl mt-2 text-crimson">—</p>
+        <p id="stat-affected-summary" class="text-xs text-ink/60 mt-1 truncate">Menunggu kalkulasi</p>
+      </div>
+      <div class="p-5">
+        <p class="text-[11px] uppercase tracking-[0.18em] text-ink/60 font-mono">Genangan Tertinggi</p>
+        <p id="stat-max-cm" class="font-serif text-4xl mt-2 text-ink">—</p>
+        <p id="stat-max-loc" class="text-xs text-ink/60 mt-1 truncate">—</p>
+      </div>
+      <div class="p-5">
+        <p class="text-[11px] uppercase tracking-[0.18em] text-ink/60 font-mono">Efektivitas Drainase</p>
+        <p id="stat-drainage" class="font-serif text-4xl mt-2 text-ink">—</p>
+        <p id="stat-tide-note" class="text-xs text-ink/60 mt-1">Kondisi normal</p>
+      </div>
+    </section>
+
+    <!-- Grid Utama: Peta + Panel Kontrol -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <div class="lg:col-span-8 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="font-serif text-2xl text-ink">Peta Sebaran Titik Pantau</h2>
+          <div class="flex flex-wrap items-center gap-4 text-xs text-ink/75">
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#2E6F40]"></span>Aman</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#B8860B]"></span>Genangan Ringan</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#C85A17]"></span>Banjir Sedang</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-[#8E1B2C]"></span>Banjir Tinggi</span>
+          </div>
+        </div>
+        <div class="border border-ink/20 bg-parchment">
+          <div id="map" class="w-full h-[460px] sm:h-[520px]"></div>
+        </div>
+      </div>
+
+      <aside class="lg:col-span-4 space-y-6 border border-ink/15 p-6 bg-parchment/45">
+        <div class="border-b border-camel/50 pb-4">
+          <p class="text-[11px] uppercase tracking-[0.18em] text-crimson font-mono">Simulasi Hidrologi</p>
+          <h2 class="font-serif text-2xl text-ink mt-1">Pasang Laut &amp; Skenario</h2>
+        </div>
+
+        <div class="space-y-4">
+          <label class="flex items-center justify-between gap-3 cursor-pointer">
+            <div>
+              <span class="text-sm font-semibold text-ink block">Status Pasang Air Laut</span>
+              <span class="text-xs text-ink/65">Aktif = drainase turun ke 60% (backwater)</span>
+            </div>
+            <input id="tide-toggle" type="checkbox" class="w-5 h-5 accent-[#8E1B2C]" />
+          </label>
+
+          <div class="space-y-2 pt-2 border-t border-ink/10">
+            <div class="flex justify-between text-xs font-mono">
+              <span class="text-ink/70 uppercase">Jam Menuju Surut</span>
+              <span id="tide-hours-val" class="font-semibold text-ink">2.5 jam</span>
+            </div>
+            <input id="tide-hours" type="range" min="0" max="12" step="0.5" value="2.5" class="w-full" />
+          </div>
+
+          <div class="space-y-2 pt-2 border-t border-ink/10">
+            <div class="flex justify-between text-xs font-mono">
+              <span class="text-ink/70 uppercase">Uji Tambahan Hujan</span>
+              <span id="sim-rain-val" class="font-semibold text-ink">0 mm/jam</span>
+            </div>
+            <input id="sim-rain" type="range" min="0" max="60" step="5" value="0" class="w-full" />
+            <p class="text-[11px] text-ink/60">Biarkan 0 mm/jam untuk data curah hujan 100% real-time Open-Meteo.</p>
+          </div>
+        </div>
+
+        <div class="border-t border-ink/15 pt-4">
+          <p class="text-[11px] uppercase tracking-[0.18em] text-ink/60 font-mono mb-2">Wilayah Terdampak</p>
+          <ul id="affected-list" class="text-sm space-y-1.5 text-ink/85">
+            <li class="text-ink/60">Memuat data...</li>
+          </ul>
+        </div>
+      </aside>
+    </section>
+
+    <!-- Daftar Detail Wilayah -->
+    <section class="space-y-4">
+      <div class="flex items-end justify-between border-b border-ink/15 pb-3">
+        <h2 class="font-serif text-2xl text-ink">Rincian Prediksi per Titik Pantau</h2>
+        <span class="text-xs font-mono text-ink/60">Horizon 12 jam • Asia/Jakarta</span>
+      </div>
+      <div class="overflow-x-auto border border-ink/15">
+        <table class="w-full text-left border-collapse text-sm">
+          <thead class="bg-parchment/70 border-b border-ink/15 text-[11px] font-mono uppercase tracking-[0.14em] text-ink/70">
+            <tr>
+              <th class="py-3 px-4">Lokasi</th>
+              <th class="py-3 px-4">Elevasi</th>
+              <th class="py-3 px-4">Hujan 12 Jam</th>
+              <th class="py-3 px-4">Debit Sungai</th>
+              <th class="py-3 px-4">Estimasi Air</th>
+              <th class="py-3 px-4">Waktu Surut</th>
+              <th class="py-3 px-4">Status</th>
+            </tr>
+          </thead>
+          <tbody id="locations-tbody" class="divide-y divide-ink/10 bg-ivory"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="border-t border-ink/15 mt-12 py-6 text-xs text-ink/60">
+    <div class="max-w-7xl mx-auto px-5 sm:px-8 flex flex-wrap justify-between gap-2">
+      <span>Sumber Data: Open-Meteo Weather, Elevation &amp; GloFAS Flood API</span>
+      <span class="font-mono">Surabaya &amp; Sidoarjo Flood Telemetry</span>
+    </div>
+  </footer>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script>
+    const STATUS_COLORS = {
+      safe: '#2E6F40',
+      minor: '#B8860B',
+      moderate: '#C85A17',
+      severe: '#8E1B2C',
+    };
+
+    const map = L.map('map', { zoomControl: true }).setView([-7.34, 112.725], 11);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
+      maxZoom: 18,
+    }).addTo(map);
+
+    let markersLayer = L.layerGroup().addTo(map);
+
+    const tideToggle = document.getElementById('tide-toggle');
+    const tideHours = document.getElementById('tide-hours');
+    const tideHoursVal = document.getElementById('tide-hours-val');
+    const simRain = document.getElementById('sim-rain');
+    const simRainVal = document.getElementById('sim-rain-val');
+    const refreshBtn = document.getElementById('refresh-btn');
+
+    function escapeHtml(text) {
+      return String(text)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    async function loadPrediction() {
+      const params = new URLSearchParams({
+        is_high_tide: String(tideToggle.checked),
+        hours_until_low_tide: String(tideHours.value),
+        simulated_extra_rain_mm_hr: String(simRain.value),
+      });
+
+      refreshBtn.textContent = 'Memuat...';
+      refreshBtn.disabled = true;
+
+      try {
+        const res = await fetch('/api/predict?' + params.toString());
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        renderReport(data);
+      } catch (err) {
+        document.getElementById('timestamp-label').textContent = 'Gagal memuat API: ' + err.message;
+      } finally {
+        refreshBtn.textContent = 'Perbarui Data';
+        refreshBtn.disabled = false;
+      }
+    }
+
+    function renderReport(data) {
+      document.getElementById('timestamp-label').textContent = 'Diperbarui: ' + data.generated_at.replace('T', ' ').slice(0, 19) + ' WIB';
+      document.getElementById('stat-total').textContent = data.summary.total_monitoring_points;
+      document.getElementById('stat-risk').textContent = data.summary.flood_risk_count;
+      document.getElementById('stat-affected-summary').textContent =
+        data.summary.affected_areas.length > 0
+          ? data.summary.affected_areas.join(', ')
+          : 'Tidak ada titik berpotensi banjir';
+      document.getElementById('stat-max-cm').textContent = data.summary.highest_water_level_cm + ' cm';
+      document.getElementById('stat-max-loc').textContent = data.summary.highest_risk_location;
+      document.getElementById('stat-drainage').textContent = data.tide.drainage_efficiency_pct + '%';
+      document.getElementById('stat-tide-note').textContent = data.tide.is_high_tide
+        ? 'Pasang laut (surut ' + data.tide.hours_until_low_tide + ' jam lagi)'
+        : 'Laut surut — kapasitas drainase optimal';
+
+      const affectedList = document.getElementById('affected-list');
+      affectedList.innerHTML = data.summary.affected_areas.length
+        ? data.summary.affected_areas
+            .map((name) => '<li class="flex items-center gap-2"><span class="w-1.5 h-1.5 rounded-full bg-crimson"></span>' + escapeHtml(name) + '</li>')
+            .join('')
+        : '<li class="text-ink/65">Seluruh titik dalam kondisi aman (&lt; 5 cm).</li>';
+
+      markersLayer.clearLayers();
+      const tbody = document.getElementById('locations-tbody');
+      tbody.innerHTML = '';
+
+      data.locations.forEach((loc) => {
+        const color = STATUS_COLORS[loc.status_level] || '#2E6F40';
+        const marker = L.circleMarker([loc.latitude, loc.longitude], {
+          radius: loc.is_flood_risk ? 11 : 8,
+          color: '#1E1714',
+          weight: 1.5,
+          fillColor: color,
+          fillOpacity: 0.9,
+        });
+
+        marker.bindPopup(
+          '<div style="min-width:210px;font-size:12px;line-height:1.5">' +
+            '<div style="font-size:10px;letter-spacing:0.14em;text-transform:uppercase;color:#8E1B2C;font-weight:600">' + escapeHtml(loc.region) + ' • ' + escapeHtml(loc.district) + '</div>' +
+            '<div style="font-family:Newsreader,serif;font-size:17px;font-weight:600;margin:2px 0 8px">' + escapeHtml(loc.name) + '</div>' +
+            '<div>Elevasi: <strong>' + loc.elevation_mdpl + ' MDPL</strong> (k=' + loc.topography_factor + ')</div>' +
+            '<div>Hujan 12 Jam: <strong>' + loc.total_rain_12h_mm + ' mm</strong></div>' +
+            '<div>Estimasi Air: <strong style="color:' + color + '">' + loc.estimated_water_level_cm + ' cm</strong></div>' +
+            '<div>Estimasi Surut: <strong>' + loc.estimated_recession_hours + ' jam</strong></div>' +
+            '<div style="margin-top:6px;padding-top:6px;border-top:1px solid rgba(30,23,20,0.15)">Status: <strong>' + escapeHtml(loc.status) + '</strong></div>' +
+          '</div>'
+        );
+        marker.addTo(markersLayer);
+
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-parchment/50 cursor-pointer transition-colors';
+        tr.innerHTML =
+          '<td class="py-3.5 px-4"><div class="font-semibold text-ink">' + escapeHtml(loc.name) + '</div><div class="text-xs text-ink/60">' + escapeHtml(loc.region) + ' • ' + escapeHtml(loc.watershed) + '</div></td>' +
+          '<td class="py-3.5 px-4 font-mono text-xs">' + loc.elevation_mdpl + ' MDPL</td>' +
+          '<td class="py-3.5 px-4 font-mono text-xs">' + loc.total_rain_12h_mm + ' mm</td>' +
+          '<td class="py-3.5 px-4 font-mono text-xs">' + (loc.river_discharge_m3s !== null ? loc.river_discharge_m3s + ' m³/s' : '—') + '</td>' +
+          '<td class="py-3.5 px-4 font-mono font-semibold">' + loc.estimated_water_level_cm + ' cm</td>' +
+          '<td class="py-3.5 px-4 font-mono text-xs">' + loc.estimated_recession_hours + ' jam</td>' +
+          '<td class="py-3.5 px-4"><span class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 border border-ink/15"><span class="w-2 h-2 rounded-full" style="background:' + color + '"></span>' + escapeHtml(loc.status) + '</span></td>';
+        tr.addEventListener('click', () => {
+          map.flyTo([loc.latitude, loc.longitude], 13, { duration: 0.5 });
+          marker.openPopup();
+        });
+        tbody.appendChild(tr);
+      });
+    }
+
+    tideToggle.addEventListener('change', loadPrediction);
+    tideHours.addEventListener('input', () => {
+      tideHoursVal.textContent = tideHours.value + ' jam';
+    });
+    tideHours.addEventListener('change', loadPrediction);
+    simRain.addEventListener('input', () => {
+      simRainVal.textContent = simRain.value + ' mm/jam';
+    });
+    simRain.addEventListener('change', loadPrediction);
+    refreshBtn.addEventListener('click', loadPrediction);
+
+    loadPrediction();
+  </script>
+</body>
+</html>
